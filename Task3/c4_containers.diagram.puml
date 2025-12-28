@@ -1,0 +1,85 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Диаграмма контейнеров — MVP открытия депозита через интернет-банк
+
+Person(user, "Пользователь", "Клиент интернет-банка, желающий открыть депозит")
+
+System_Boundary(bankSystem, "Банк") {
+    Person(depositEmployee, "Сотрудник отдела депозитов", "Заполняет базовые ставки и обрабатывает заявки через web UI")
+    Person(creditEmployee, "Сотрудник отдела кредитования", "Предоставляет данные для спец. условий и расчёта ставок")
+    Person(branchEmployee, "Сотрудник отделения", "Подписывает договоры с клиентами и получает деньги")
+    System_Boundary(internetBankingSystem, "Интернет банк") {
+        Container(internetBankApp, "Интернет банк", "Web/Mobile Application", "Пользовательский интерфейс для получения данных о ставках и оформления заявок")
+    }
+
+    System_Boundary(employeeSystem, "Система для сотрудников") {
+        Container(depositUI, "Web UI для сотрудников", "Web Application", "Специальный интерфейс для сотрудников банка для работы с депозитами")
+        Container(nativeApp, "Нативное приложение", "Desktop Application", "Нативное приложение для взаимодействия с АБС")
+    }
+
+    Container(depositService, "Микросервис депозитов", "Java Microservice", "Обрабатывает запросы на получение предложений, заявки на депозиты, хранит данные о ставках и спец. условиях, управляет очередью заявок")
+    ContainerDb(depositDB, "БД депозитов (PGSQL)", "PostgreSQL Database", "Хранит данные о депозитах, ставках, заявках и спец. условиях")
+    ContainerDb(documentDB, "БД документов", "PostgreSQL Database", "Хранит подготовленные документы для открытия депозитов")
+    Container(notificationService, "Микросервис уведомлений", "Java Microservice", "Отправляет СМС для подтверждения, уведомления об одобренных спец. условиях и открытых депозитах")
+    Container(authService, "Сервис авторизации", "Microservice", "Осуществляет логин клиентов")
+    
+    System_Boundary(absSystem, "АБС") {
+        ContainerDb(clientDB, "БД клиентов", "Oracle Database", "Хранит данные о клиентах, включая балансы счетов")
+        Container(riskAnalysisSystem, "Система анализа кредитных рисков", "PL/SQL Module", "Анализирует уровень кредитного риска для расчета спец. ставок")
+        Container(processingModule, "Процессинговая часть", "PL/SQL Module", "Осуществляет переводы кредитных и депозитных денег, проведение операций по счетам")
+    }
+    
+    Container(smsGateway, "СМС шлюз", "External System", "Отправляет СМС сообщения")
+    Container(kafka, "Kafka", "Message Queue", "Очередь заявок на депозиты")
+}
+
+System_Ext(telecomOperator, "Телеком-оператор", "Отправляет СМС сообщения")
+
+Rel(user, internetBankApp, "Получает данные о ставках и оформляет заявку", "HTTPS")
+Rel(internetBankApp, authService, "Авторизует клиента", "REST/HTTPS")
+Rel(internetBankApp, depositService, "Получает предложения для клиента, отправляет заявку", "REST/HTTPS")
+Rel(internetBankApp, notificationService, "Запрашивает отправку СМС для подтверждения", "REST/HTTPS")
+
+Rel(depositService, depositDB, "Чтение/запись данных о депозитах, ставках, заявках", "JDBC")
+Rel(depositService, documentDB, "Чтение/запись подготовленных документов", "JDBC")
+Rel(depositService, notificationService, "Отправляет уведомления об одобренных спец. условиях и открытых депозитах", "REST/HTTPS")
+Rel(depositService, kafka, "Публикует заявки в очередь", "Kafka Protocol")
+
+Rel(depositEmployee, depositUI, "Работа с депозитами через специальный UI", "HTTPS")
+Rel(depositUI, depositService, "Обработка заявок из очереди, управление ставками и документами", "REST/HTTPS")
+Rel(depositEmployee, nativeApp, "Взаимодействие с АБС", "Native App Protocol")
+Rel(nativeApp, absSystem, "Получение данных для ставок и расчетов спец. условий", "Native App Protocol")
+
+Rel(creditEmployee, depositUI, "Получает данные клиента и вносит информацию о спец. условиях", "HTTPS")
+Rel(creditEmployee, nativeApp, "Получает информацию для расчёта спец. ставок", "Native App Protocol")
+
+Rel(branchEmployee, depositUI, "Получает информацию о депозите и подписывает договор", "REST/HTTPS")
+Rel(branchEmployee, user, "Подписывает договор с клиентом и получает деньги", "Personal Interaction")
+
+Rel(notificationService, smsGateway, "Отправляет СМС сообщения", "REST/HTTP")
+Rel(smsGateway, telecomOperator, "Отправляет СМС сообщения", "REST/HTTP")
+
+UpdateRelStyle(user, internetBankApp, $techn="HTTPS")
+UpdateRelStyle(internetBankApp, authService, $techn="REST/HTTPS")
+UpdateRelStyle(internetBankApp, depositService, $techn="REST/HTTPS")
+UpdateRelStyle(internetBankApp, notificationService, $techn="REST/HTTPS")
+UpdateRelStyle(depositService, depositDB, $techn="JDBC")
+UpdateRelStyle(depositService, documentDB, $techn="JDBC")
+UpdateRelStyle(depositService, notificationService, $techn="REST/HTTPS")
+UpdateRelStyle(depositService, kafka, $techn="Kafka Protocol")
+
+UpdateRelStyle(depositEmployee, depositUI, $techn="HTTPS")
+UpdateRelStyle(depositUI, depositService, $techn="REST/HTTPS")
+UpdateRelStyle(depositEmployee, nativeApp, $techn="Native App Protocol")
+UpdateRelStyle(nativeApp, absSystem, $techn="Native App Protocol")
+
+UpdateRelStyle(creditEmployee, depositUI, $techn="HTTPS")
+UpdateRelStyle(creditEmployee, nativeApp, $techn="Native App Protocol")
+
+UpdateRelStyle(branchEmployee, depositService, $techn="REST/HTTPS")
+UpdateRelStyle(branchEmployee, user, $techn="Personal Interaction")
+
+UpdateRelStyle(notificationService, smsGateway, $techn="REST/HTTP")
+
+@enduml

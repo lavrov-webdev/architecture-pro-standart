@@ -1,0 +1,20 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста — Интеграция со ставками для кол-центров
+
+Person(internalOperator, "Оператор банка", "Сотрудник кол-центра банка")
+Person(partnerOperator, "Оператор партнера", "Сотрудник партнерского кол-центра")
+
+System(bankSystem, "Система банка", "Микросервис депозитов и другие внутренние системы")
+System(internalCC, "Система кол-центра банка", "CRM платформа для обслуживания звонков")
+System_Ext(partnerCC, "Система партнера", "Внешняя информационная система партнерского кол-центра")
+
+Rel(internalOperator, internalCC, "Консультирует клиентов", "Web UI")
+Rel(partnerOperator, partnerCC, "Консультирует клиентов", "Web UI")
+
+Rel(internalCC, bankSystem, "Запрашивает актуальные ставки", "REST/HTTPS")
+Rel(bankSystem, partnerCC, "Передает файл со ставками", "SFTP")
+
+@enduml
+
